@@ -8,7 +8,7 @@ const {
   ensureExactNamedPlant,
   ensureMinimumPlants,
   findUnusedPlantId
-} = require('../../../support/catalog');
+} = require('../support/catalog');
 
 async function recordCatalogResponse(world, response) {
   world.lastResponse = response;

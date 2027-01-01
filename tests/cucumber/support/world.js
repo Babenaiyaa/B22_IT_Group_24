@@ -4,6 +4,7 @@ const { setWorldConstructor, setDefaultTimeout, AfterAll, Before, After, Status 
 const { chromium, request } = require('playwright');
 const { findClient, loginApi, setUserStatus } = require('../../support/api');
 const { cleanupSalesFixtures } = require('../../support/sales');
+const { cleanupCatalogFixtures } = require('../../support/catalog');
 
 setDefaultTimeout(30 * 1000);
 
@@ -19,6 +20,7 @@ class CustomWorld {
     this.baseURL = process.env.BASE_URL || 'http://localhost:8080';
     this.createdPlants = [];
     this.createdSales = [];
+    this.createdCategories = [];
     this.extraContexts = [];
   }
 }
@@ -38,7 +40,10 @@ After(async function (scenario) {
   const tags = scenario.pickle.tags.map((tag) => tag.name);
   if (scenario.result?.status === Status.FAILED && this.page) {
     try {
-      const idTag = tags.find((tag) => /^@(?:UI|API)-ADMIN-\d+$/i.test(tag))?.slice(1) || 'scenario';
+      const idTag =
+        tags
+          .find((tag) => /^@(?:(?:UI|API)-(?:ADMIN|USER|DASH|CLIENT|CLIENT-CAT)|(?:CAT|REG|PM)-(?:API|UI))-\d+$/i.test(tag))
+          ?.slice(1) || 'scenario';
       const safeName = `${idTag}_${scenario.pickle.name}`
         .toLowerCase()
         .replace(/[^a-z0-9_-]+/g, '_')
@@ -53,7 +58,9 @@ After(async function (scenario) {
     }
   }
 
+  // Run sales cleanup before catalog cleanup so sales are deleted prior to fixture plants and categories.
   await cleanupSalesFixtures(this);
+  await cleanupCatalogFixtures(this);
 
   if (this.client && this.originalStatus && this.originalStatus !== 'ACTIVE') {
     try {

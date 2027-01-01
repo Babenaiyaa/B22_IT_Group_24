@@ -20,5 +20,20 @@ module.exports = {
     paths: ['tests/cucumber/features/admin-sales/admin-sales-ui.feature'],
     require: sharedRequire,
     format: ['progress', 'html:reports/admin-sales-ui-report.html']
+  },
+  catalog: {
+    paths: ['tests/cucumber/features/plant-catalog/*.feature'],
+    require: sharedRequire,
+    format: ['progress', 'html:reports/plant-catalog-report.html']
+  },
+  catalogApi: {
+    paths: ['tests/cucumber/features/plant-catalog/plant-catalog-api.feature'],
+    require: sharedRequire,
+    format: ['progress', 'html:reports/plant-catalog-api-report.html']
+  },
+  catalogUi: {
+    paths: ['tests/cucumber/features/plant-catalog/plant-catalog-ui.feature'],
+    require: sharedRequire,
+    format: ['progress', 'html:reports/plant-catalog-ui-report.html']
   }
 };

@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { Given, When, Then } = require("@cucumber/cucumber");
-const { loginApi } = require("../../../support/api");
+const { loginApi } = require("../support/api");
 
 const BUY_INFO = (id) => `/api/client/plants/${id}/buy-info`;
 const PURCHASES = "/api/client/purchases";
@@ -92,7 +92,7 @@ When(
   },
 );
 
-Then("the API response status should be {int}", function (expectedStatus) {
+Then("the client API response status should be {int}", function (expectedStatus) {
   assert.equal(this.apiStatus, expectedStatus);
 });
 

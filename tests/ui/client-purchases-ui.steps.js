@@ -171,10 +171,6 @@ Then(
   },
 );
 
-Then("the original purchase page should be displayed", async function () {
-  assert.match(this.page.url(), /buy/);
-});
-
 // UI-CLIENT-006: Purchase all available stock
 
 When(

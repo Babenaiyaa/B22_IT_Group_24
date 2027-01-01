@@ -8,42 +8,42 @@ Feature: Client Purchases API
   Scenario: Retrieve purchase information for an available plant
     Given the client is authenticated
     When the client requests buy information for plant ID 1
-    Then the API response status should be 200
+    Then the client API response status should be 200
     And the plant buy information should match the expected details
 
   @API-CLIENT-002
   Scenario: Retrieve purchase information for a plant with stock above the public threshold
     Given the client is authenticated
     When the client requests buy information for plant ID 2
-    Then the API response status should be 200
+    Then the client API response status should be 200
     And the available stock should be 50
 
   @API-CLIENT-003
   Scenario: Retrieve purchase information for an out-of-stock plant
     Given the client is authenticated
     When the client requests buy information for plant ID 3
-    Then the API response status should be 200
+    Then the client API response status should be 200
     And the available stock should be 0
 
   @API-CLIENT-004
   Scenario: Request purchase information for a nonexistent plant
     Given the client is authenticated
     When the client requests buy information for plant ID 100
-    Then the API response status should be 404
+    Then the client API response status should be 404
     And the API error message should be "Plant not found"
 
   @API-CLIENT-005
   Scenario: Prevent guests from accessing plant purchase information
     Given the client is not authenticated
     When the client requests buy information for plant ID 1
-    Then the API response status should be 401
+    Then the client API response status should be 401
     And the API error message should be "Authentication required"
 
   @API-CLIENT-006
   Scenario: Retrieve purchases in latest-first chronological order
     Given the client is authenticated
     When the client retrieves purchases without sorting parameters
-    Then the API response status should be 200
+    Then the client API response status should be 200
     And the purchases should be ordered from latest to oldest
 
   @API-CLIENT-007
@@ -51,7 +51,7 @@ Feature: Client Purchases API
     Given the client is authenticated
     And the available stock for plant ID 1 is sufficient
     When the client purchases 2 units of plant ID 1
-    Then the API response status should be 201
+    Then the client API response status should be 201
     And the purchase details should be correct
     And the plant stock should decrease by 2
     And one purchase record should be created
@@ -60,7 +60,7 @@ Feature: Client Purchases API
   Scenario: Reject a purchase with zero quantity
     Given the client is authenticated
     When the client attempts to purchase 0 units of plant ID 1
-    Then the API response status should be 400
+    Then the client API response status should be 400
     And the quantity validation error should be returned
     And the stock and purchase history should remain unchanged
 
@@ -69,7 +69,7 @@ Feature: Client Purchases API
     Given the client is authenticated
     And plant ID 3 is out of stock
     When the client attempts to purchase 4 units of plant ID 3
-    Then the API response status should be 409
+    Then the client API response status should be 409
     And the API error message should be "This plant is out of stock"
     And no purchase record should be created
 
@@ -77,7 +77,7 @@ Feature: Client Purchases API
   Scenario: Prevent guests from purchasing plants
     Given the client is not authenticated
     When the guest attempts to purchase 2 units of plant ID 1
-    Then the API response status should be 401
+    Then the client API response status should be 401
     And the API error message should be "Authentication required"
     And the stock and purchase history should remain unchanged
 
@@ -85,14 +85,14 @@ Feature: Client Purchases API
   Scenario: Retrieve an empty result for an excessively large page number
     Given the client is authenticated
     When the client requests purchases using page 21474838 and size 100
-    Then the API response status should be 200
+    Then the client API response status should be 200
     And the purchase data should be empty
 
   @API-CLIENT-012
   Scenario: Reject a malformed purchase request containing multiple JSON objects
     Given the client is authenticated
     When the client submits a malformed purchase request
-    Then the API response status should be 400
+    Then the client API response status should be 400
     And the stock and purchase history should remain unchanged
 
   @API-CLIENT-013
@@ -106,12 +106,12 @@ Feature: Client Purchases API
   Scenario: Sort purchases by quantity in ascending numeric order
     Given the client is authenticated
     When the client retrieves purchases sorted by quantity in ascending order
-    Then the API response status should be 200
+    Then the client API response status should be 200
     And the purchases should be sorted by numeric quantity ascending
 
   @API-CLIENT-015
   Scenario: Prevent an inactive client from purchasing plants
     Given the client account is deactivated
     When the inactive client attempts to purchase a plant
-    Then the API response status should be 401
+    Then the client API response status should be 401
     And the inactive account error message should be returned

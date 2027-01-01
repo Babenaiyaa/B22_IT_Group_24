@@ -126,7 +126,7 @@ When('I send a DELETE request for a non-existent sale ID as Admin', async functi
   await recordResponse(this, res);
 });
 
-Then('the API response status should be {int}', function (expectedStatus) {
+Then('the sales API response status should be {int}', function (expectedStatus) {
   assert.equal(
     this.lastResponse.status(),
     expectedStatus,
@@ -135,7 +135,7 @@ Then('the API response status should be {int}', function (expectedStatus) {
 });
 
 Then(
-  'the API response status should be {int} for SRS customerType {string}',
+  'the sales API response status should be {int} for SRS customerType {string}',
   function (expectedStatus, paramValue) {
     assert.equal(
       this.lastResponse.status(),

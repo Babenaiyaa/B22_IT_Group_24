@@ -1,4 +1,8 @@
-const sharedRequire = ['tests/cucumber/support/**/*.js'];
+const sharedRequire = [
+  'tests/cucumber/support/**/*.js',
+  'tests/api/**/*.steps.js',
+  'tests/ui/**/*.steps.js'
+];
 
 module.exports = {
   default: {

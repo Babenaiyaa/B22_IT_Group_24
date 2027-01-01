@@ -53,7 +53,7 @@ async function expectFieldError(request, data, field, message) {
   expect(body.errors?.[field]).toBe(message);
 }
 
-test.describe('API Plant Management cases from workbook (224256R)', () => {
+test.describe('API Plant Management cases from workbook', () => {
   test.beforeEach(async ({ request }) => {
     createdPlantIds = [];
     ({ headers } = await loginApi(request, 'admin'));

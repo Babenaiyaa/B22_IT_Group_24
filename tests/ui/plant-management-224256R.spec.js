@@ -60,7 +60,7 @@ async function submitNewPlant(page, overrides = {}) {
   return values;
 }
 
-test.describe('UI Plant Management cases (224256R)', () => {
+test.describe('UI Plant Management cases', () => {
   test.beforeEach(async ({ page, request }) => {
     fixtureNames = [];
     ({ headers } = await loginApi(request, 'admin'));

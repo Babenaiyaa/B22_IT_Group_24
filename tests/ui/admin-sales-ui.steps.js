@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { Given, When, Then } = require('@cucumber/cucumber');
 const { expect } = require('@playwright/test');
-const { allPages, credentials, jsonResponse } = require('../../../support/api');
+const { allPages, credentials, jsonResponse } = require('../support/api');
 const {
   SALES_ENDPOINT,
   IN_STOCK_PLANTS_ENDPOINT,
@@ -10,7 +10,7 @@ const {
   getPlantById,
   createAdminSaleFixture,
   createClientPurchaseFixture
-} = require('../../../support/sales');
+} = require('../support/sales');
 
 const money = (value) => Number(String(value).replace(/,/g, ''));
 

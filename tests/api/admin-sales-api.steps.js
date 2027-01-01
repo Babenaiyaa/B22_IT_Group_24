@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { Given, When, Then } = require('@cucumber/cucumber');
-const { allPages } = require('../../../support/api');
+const { allPages } = require('../support/api');
 const {
   SALES_ENDPOINT,
   PLANTS_ENDPOINT,
@@ -11,7 +11,7 @@ const {
   createAdminSaleFixture,
   createClientPurchaseFixture,
   findUnusedId
-} = require('../../../support/sales');
+} = require('../support/sales');
 
 async function recordResponse(world, response) {
   world.lastResponse = response;

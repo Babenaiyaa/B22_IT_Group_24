@@ -39,5 +39,17 @@ module.exports = {
     paths: ['tests/cucumber/features/plant-catalog/plant-catalog-ui.feature'],
     require: sharedRequire,
     format: ['progress', 'html:reports/plant-catalog-ui-report.html']
+  },
+  apiAll: {
+    paths: ['tests/cucumber/features/**/*.feature'],
+    require: sharedRequire,
+    tags: '@api or @client-purchases-api',
+    format: ['progress', 'html:reports/all-api-report.html']
+  },
+  uiAll: {
+    paths: ['tests/cucumber/features/**/*.feature'],
+    require: sharedRequire,
+    tags: '@ui or @client-purchases-ui',
+    format: ['progress', 'html:reports/all-ui-report.html']
   }
 };

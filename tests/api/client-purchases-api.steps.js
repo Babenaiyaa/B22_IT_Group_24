@@ -1,6 +1,23 @@
 const assert = require("node:assert/strict");
-const { Given, When, Then } = require("@cucumber/cucumber");
-const { loginApi } = require("../support/api");
+const { Given, When, Then, After } = require("@cucumber/cucumber");
+const { credentials } = require("../support/api");
+const {
+  getAdminAuth,
+  createFixturePlant,
+  getActiveClientAuth,
+  findUnusedId,
+  PLANTS_ENDPOINT,
+  SALES_ENDPOINT,
+} = require("../support/sales");
+const {
+  deactivateClient,
+  restoreClients,
+  purchaseAs,
+  updatePlant,
+  plantState,
+} = require("../support/client-purchases");
+
+const MAX_STOCK = 2147483647;
 
 const BUY_INFO = (id) => `/api/client/plants/${id}/buy-info`;
 const PURCHASES = "/api/client/purchases";
@@ -30,19 +47,6 @@ function purchaseRows(body) {
   return [];
 }
 
-async function purchaseSnapshot(world, headers, plantId) {
-  const plant = await getBuyInfo(world, plantId, headers);
-  const purchases = await getPurchases(world, headers);
-
-  assert.equal(plant.status, 200);
-  assert.equal(purchases.status, 200);
-
-  return {
-    stock: plant.body.data.availableStock,
-    purchases: purchases.items.length,
-  };
-}
-
 async function postPurchase(world, plantId, quantity, headers) {
   const response = await world.api.post(PURCHASES, {
     headers,
@@ -69,26 +73,53 @@ function assertErrorMessage(world, expected) {
 
 // Authentication and buy information
 
+After({ tags: "@client-purchases-api or @client-purchases-ui" }, async function () {
+  // A stock outside the normal range would stop the shared cleanup from deleting the sale and plant.
+  if (this.stockNeedsReset) await updatePlant(this, this.plant.id, { quantity: 0 });
+  await restoreClients(this);
+});
+
+Given(
+  "a test plant with unit price {int} and stock {int}",
+  async function (price, quantity) {
+    this.plant = await createFixturePlant(this, { prefix: "CliPl", price, quantity });
+    this.before = await plantState(this, this.plant);
+  },
+);
+
 Given("the client is authenticated", async function () {
-  this.clientAuth = await loginApi(this.api, "client");
+  await getActiveClientAuth(this);
 });
 
-Given("the client is not authenticated", async function () {
+Given("the client is not authenticated", function () {
   this.clientAuth = null;
-  this.observerAuth = await loginApi(this.api, "client");
 });
 
-When(
-  "the client requests buy information for plant ID {int}",
-  async function (plantId) {
-    const result = await getBuyInfo(
-      this,
-      plantId,
-      this.clientAuth?.headers || {},
-    );
+async function requestBuyInfo(world, plantId) {
+  const result = await getBuyInfo(world, plantId, world.clientAuth?.headers || {});
+  world.apiStatus = result.status;
+  world.apiBody = result.body;
+}
 
-    this.apiStatus = result.status;
-    this.apiBody = result.body;
+When("the client requests buy information for the test plant", async function () {
+  await requestBuyInfo(this, this.plant.id);
+});
+
+When("the client requests buy information for a nonexistent plant", async function () {
+  const { headers } = await getAdminAuth(this);
+  await requestBuyInfo(this, await findUnusedId(this.api, headers, PLANTS_ENDPOINT));
+});
+
+Given(
+  "the client has purchases with quantities {int}, {int} and {int}",
+  async function (first, second, third) {
+    this.plant = await createFixturePlant(this, { prefix: "CliPl", price: 10, quantity: 50 });
+    this.purchases = [];
+    for (const quantity of [first, second, third]) {
+      this.purchases.push(
+        await purchaseAs(this, this.clientAuth.headers, this.plant.id, quantity),
+      );
+    }
   },
 );
 
@@ -100,10 +131,10 @@ Then(
   "the plant buy information should match the expected details",
   function () {
     assert.equal(this.apiBody.success, true);
-    assert.equal(this.apiBody.data.plantId, 1);
-    assert.equal(this.apiBody.data.plantName, "Aloe Premium");
-    assert.equal(this.apiBody.data.unitPrice, 350);
-    assert.equal(this.apiBody.data.availableStock, 19);
+    assert.equal(this.apiBody.data.plantId, this.plant.id);
+    assert.equal(this.apiBody.data.plantName, this.plant.name);
+    assert.equal(this.apiBody.data.unitPrice, this.plant.price);
+    assert.equal(this.apiBody.data.availableStock, this.plant.quantity);
     assert.equal(this.apiBody.data.outOfStock, false);
   },
 );
@@ -147,84 +178,55 @@ Then("the purchases should be ordered from latest to oldest", function () {
       "Purchases are not ordered from latest to oldest.",
     );
   }
+
+  const ids = this.purchases.map((purchase) => purchase.id);
+  assert.deepEqual(
+    this.purchaseItems.map((item) => item.id).filter((id) => ids.includes(id)),
+    [...ids].reverse(),
+  );
 });
 
 // API-CLIENT-007: Successful purchase
 
-Given(
-  "the available stock for plant ID {int} is sufficient",
-  async function (plantId) {
-    this.purchasePlantId = plantId;
-
-    const result = await getBuyInfo(this, plantId, this.clientAuth.headers);
-    assert.equal(result.status, 200);
-    assert.ok(
-      result.body.data.availableStock >= 2,
-      "The plant must have at least two available units.",
-    );
-
-    this.beforePurchase = await purchaseSnapshot(
-      this,
-      this.clientAuth.headers,
-      plantId,
-    );
-  },
-);
-
 When(
-  "the client purchases {int} units of plant ID {int}",
-  async function (quantity, plantId) {
-    await postPurchase(this, plantId, quantity, this.clientAuth.headers);
+  /^the (?:client|guest) (?:purchases|attempts to purchase) (\d+) units of the test plant$/,
+  async function (quantity) {
+    await postPurchase(this, this.plant.id, Number(quantity), this.clientAuth?.headers || {});
   },
 );
 
 Then("the purchase details should be correct", function () {
   assert.equal(this.apiBody.success, true);
-  assert.equal(this.apiBody.data.plantId, 1);
-  assert.equal(this.apiBody.data.plantName, "Aloe Premium");
+  assert.equal(this.apiBody.data.plantId, this.plant.id);
+  assert.equal(this.apiBody.data.plantName, this.plant.name);
   assert.equal(this.apiBody.data.quantity, 2);
-  assert.equal(this.apiBody.data.unitPrice, 350);
-  assert.equal(this.apiBody.data.totalPrice, 700);
+  assert.equal(this.apiBody.data.unitPrice, 200);
+  assert.equal(this.apiBody.data.totalPrice, 400);
 });
 
 Then("the plant stock should decrease by {int}", async function (quantity) {
-  const result = await getBuyInfo(
-    this,
-    this.purchasePlantId,
-    this.clientAuth.headers,
-  );
-
+  const result = await getBuyInfo(this, this.plant.id, this.clientAuth.headers);
   assert.equal(result.status, 200);
-  assert.equal(
-    result.body.data.availableStock,
-    this.beforePurchase.stock - quantity,
-  );
+  assert.equal(result.body.data.availableStock, this.before.stock - quantity);
 });
 
 Then("one purchase record should be created", async function () {
-  const result = await getPurchases(this, this.clientAuth.headers);
-
-  assert.equal(
-    result.items.length,
-    this.beforePurchase.purchases + 1,
-    "Expected exactly one additional purchase record.",
-  );
+  const { items } = await getPurchases(this, this.clientAuth.headers);
+  const created = items.filter((item) => item.plantId === this.plant.id);
+  assert.equal(created.length, 1, "Expected exactly one purchase record.");
 });
 
-// API-CLIENT-008: Zero quantity
-
-When(
-  "the client attempts to purchase {int} units of plant ID {int}",
-  async function (quantity, plantId) {
-    this.snapshot = await purchaseSnapshot(
-      this,
-      this.clientAuth.headers,
-      plantId,
-    );
-
-    await postPurchase(this, plantId, quantity, this.clientAuth.headers);
+Then(
+  "the sale should be listed for the Admin under the client's username",
+  async function () {
+    const { sales } = await plantState(this, this.plant);
+    assert.equal(sales.length, 1);
+    assert.equal(sales[0].customer, credentials("client").username);
+    assert.equal(sales[0].quantity, 2);
   },
 );
+
+// API-CLIENT-008: Zero quantity
 
 Then("the quantity validation error should be returned", function () {
   assert.equal(this.apiBody.success, false);
@@ -238,49 +240,7 @@ Then("the quantity validation error should be returned", function () {
 Then(
   "the stock and purchase history should remain unchanged",
   async function () {
-    const headers = this.clientAuth?.headers || this.observerAuth.headers;
-    const result = await purchaseSnapshot(this, headers, 1);
-
-    assert.equal(result.stock, this.snapshot.stock);
-    assert.equal(result.purchases, this.snapshot.purchases);
-  },
-);
-
-// API-CLIENT-009: Out-of-stock purchase
-
-Given("plant ID 3 is out of stock", async function () {
-  const result = await getBuyInfo(this, 3, this.clientAuth.headers);
-
-  assert.equal(result.status, 200);
-  assert.equal(result.body.data.availableStock, 0);
-
-  this.outOfStockSnapshot = await purchaseSnapshot(
-    this,
-    this.clientAuth.headers,
-    3,
-  );
-});
-
-Then("no purchase record should be created", async function () {
-  const result = await getPurchases(this, this.clientAuth.headers);
-
-  assert.equal(result.items.length, this.outOfStockSnapshot.purchases);
-});
-
-// API-CLIENT-010: Guest purchase
-
-When(
-  "the guest attempts to purchase {int} units of plant ID {int}",
-  async function (quantity, plantId) {
-    this.guestSnapshot = await purchaseSnapshot(
-      this,
-      this.observerAuth.headers,
-      plantId,
-    );
-
-    this.snapshot = this.guestSnapshot;
-
-    await postPurchase(this, plantId, quantity, {});
+    assert.deepEqual(await plantState(this, this.plant), this.before);
   },
 );
 
@@ -302,20 +262,22 @@ When(
 
 Then("the purchase data should be empty", function () {
   assert.equal(this.apiBody.success, true);
-  assert.deepEqual(this.apiBody.data, []);
+  assert.deepEqual(this.apiBody.data.content, []);
 });
 
 // API-CLIENT-012: Malformed JSON
 
 When("the client submits a malformed purchase request", async function () {
-  this.snapshot = await purchaseSnapshot(this, this.clientAuth.headers, 1);
+  const first = JSON.stringify({ plantId: this.plant.id, quantity: 1 });
+  const second = JSON.stringify({ plantId: this.plant.id, quantity: 2 });
 
   const response = await this.api.post(PURCHASES, {
     headers: {
       ...this.clientAuth.headers,
       "Content-Type": "application/json",
     },
-    data: '{"plantId":1,"quantity":1}{"plantId":1,"quantity":2}',
+    // A Buffer is sent as is. Playwright would re-encode a malformed JSON string.
+    data: Buffer.from(first + second),
   });
 
   const text = await response.text();
@@ -328,25 +290,36 @@ When("the client submits a malformed purchase request", async function () {
   }
 });
 
-// API-CLIENT-013: Pending until the admin API workflow is verified
+// API-CLIENT-013: Stock restoration above the maximum integer value
 
-Given("a purchase exists for a plant near its stock limit", function () {
-  return "pending";
-});
-
-When(
-  "the purchase is deleted through the designated API operation",
-  function () {
-    return "pending";
+Given(
+  "the client bought {int} unit before the stock was raised to {int}",
+  async function (quantity, stock) {
+    this.sale = await purchaseAs(this, this.clientAuth.headers, this.plant.id, quantity);
+    this.stockNeedsReset = true;
+    await updatePlant(this, this.plant.id, { quantity: stock });
   },
 );
 
-Then("the stock restoration should follow the expected limit", function () {
-  return "pending";
+When("the purchase is deleted by the Admin", async function () {
+  const { headers } = await getAdminAuth(this);
+  const response = await this.api.delete(`${SALES_ENDPOINT}/${this.sale.id}`, { headers });
+  this.apiStatus = response.status();
 });
 
-Then("the purchase deletion result should be correct", function () {
-  return "pending";
+Then("the plant stock should not become negative", async function () {
+  const result = await getBuyInfo(this, this.plant.id, this.clientAuth.headers);
+  assert.equal(result.status, 200);
+  this.restoredStock = result.body.data.availableStock;
+  assert.ok(this.restoredStock >= 0, `Available stock became ${this.restoredStock}.`);
+});
+
+// The workbook accepts either a correct restore or a safe rejection of the deletion.
+Then("the stock and sale record should stay consistent", async function () {
+  const { sales } = await plantState(this, this.plant);
+  const deleted = this.apiStatus === 200;
+  assert.equal(this.restoredStock, deleted ? MAX_STOCK + 1 : MAX_STOCK);
+  assert.equal(sales.length, deleted ? 0 : 1);
 });
 
 // API-CLIENT-014: Numeric quantity sorting
@@ -380,19 +353,28 @@ Then(
         "Purchase quantities are not sorted numerically ascending.",
       );
     }
+
+    assert.deepEqual(
+      this.purchaseItems
+        .filter((item) => item.plantId === this.plant.id)
+        .map((item) => item.quantity),
+      [2, 10, 12],
+    );
   },
 );
 
-// API-CLIENT-015: Pending until the inactive-account workflow is verified
+// API-CLIENT-015: Deactivated client token
 
-Given("the client account is deactivated", function () {
-  return "pending";
+Given("the client account is deactivated", async function () {
+  // The token is issued while the account is still active.
+  await getActiveClientAuth(this);
+  await deactivateClient(this);
 });
 
-When("the inactive client attempts to purchase a plant", function () {
-  return "pending";
+When("the inactive client attempts to purchase the test plant", async function () {
+  await postPurchase(this, this.plant.id, 1, this.clientAuth.headers);
 });
 
 Then("the inactive account error message should be returned", function () {
-  return "pending";
+  assertErrorMessage(this, "Your account is inactive. Please contact support.");
 });

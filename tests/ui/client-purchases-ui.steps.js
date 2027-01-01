@@ -1,228 +1,182 @@
 const { Given, When, Then } = require("@cucumber/cucumber");
 const assert = require("node:assert/strict");
+const { expect } = require("@playwright/test");
+const { credentials } = require("../support/api");
+const {
+  getAdminAuth,
+  createFixturePlant,
+  createAdminSaleFixture,
+  getActiveClientAuth,
+  findUnusedId,
+  PLANTS_ENDPOINT,
+  SALES_ENDPOINT,
+} = require("../support/sales");
+const {
+  getClientB,
+  purchaseAs,
+  updatePlant,
+  plantState,
+} = require("../support/client-purchases");
 
-const BASE_URL = "http://localhost:8080";
-
-const PLANT_A_ID = 1;
-const PLANT_B_ID = 2;
-const PLANT_C_ID = 3;
-
-const BUY_URL = (id) => `${BASE_URL}/client/plants/${id}/buy`;
-const PURCHASES_URL = `${BASE_URL}/client/purchases`;
-const LOGIN_URL = `${BASE_URL}/client/login`;
+const BUY_URL = (id) => `/client/plants/${id}/buy`;
+const PURCHASES_URL = "/client/purchases";
+const LOGIN_URL = "/client/login";
+const EMPTY_MESSAGE = "You have not made any purchases yet.";
 
 // Common helpers
 
-async function loginClient(page) {
-  await page.goto(LOGIN_URL);
-
-  await page.getByTestId("login-username").fill("user");
-  await page.getByTestId("login-password").fill("User@123");
+async function submitLogin(page, { username, password }) {
+  await page.getByTestId("login-username").fill(username);
+  await page.getByTestId("login-password").fill(password);
   await page.getByTestId("login-submit").click();
-
-  await page.waitForLoadState("domcontentloaded");
+  await expect(page).not.toHaveURL(/\/client\/login/);
 }
 
-async function openBuyPage(page, plantId = PLANT_A_ID) {
-  await page.goto(BUY_URL(plantId));
-  await page.waitForLoadState("domcontentloaded");
+async function loginClient(page, account = credentials("client")) {
+  await page.goto(LOGIN_URL);
+  await submitLogin(page, account);
 }
 
-function quantityInput(page) {
-  return page.getByLabel(/quantity/i);
+async function openBuyPage(page, plant) {
+  await page.goto(BUY_URL(plant.id));
+  await expect(page.getByTestId("buy-plant-name")).toHaveText(plant.name);
 }
 
-function confirmButton(page) {
-  return page.getByRole("button", {
-    name: /confirm purchase/i,
-  });
+async function openPurchases(page) {
+  await page.goto(PURCHASES_URL);
+  // The list has loaded once it shows a purchase or the empty message.
+  await expect(
+    page.locator("#purchases-body tr[data-id]").or(page.getByText(EMPTY_MESSAGE)).first(),
+  ).toBeVisible();
 }
 
-async function getDisplayedStock(page) {
-  const stockLabel = page.getByText("Available Stock", {
-    exact: true,
-  });
-
-  await stockLabel.waitFor();
-
-  const stockValue = stockLabel.locator("..");
-  const text = await stockValue.textContent();
-
-  const match = text.match(/\d+/);
-  assert.ok(match, "Available stock was not found.");
-
-  return Number(match[0]);
+function purchaseRow(page, saleId) {
+  return page.locator(`#purchases-body tr[data-id="${saleId}"]`);
 }
 
-async function getPurchaseRows(page) {
-  return page.locator("table tbody tr").allTextContents();
-}
-
-async function getTotalPrice(page) {
-  const text = await page.getByText(/total price/i).textContent();
-  const match = text.match(/[\d,]+\.\d{2}/);
-
-  assert.ok(match, "Total price was not displayed.");
-
-  return Number(match[0].replace(/,/g, ""));
+async function createPlant(world, price, quantity) {
+  world.plant = await createFixturePlant(world, { prefix: "CliPl", price, quantity });
+  world.before = await plantState(world, world.plant);
 }
 
 // UI-CLIENT-001: Dynamic total price
 
 Given("the client is logged in", async function () {
+  await getActiveClientAuth(this);
   await loginClient(this.page);
 });
 
 Given(
   "an available plant with unit price {int} and stock {int} exists",
   async function (price, stock) {
-    this.expectedPrice = price;
-    this.expectedStock = stock;
-
-    await openBuyPage(this.page, PLANT_A_ID);
+    await createPlant(this, price, stock);
+    await openBuyPage(this.page, this.plant);
+    await expect(this.page.getByTestId("buy-available-stock")).toHaveText(String(stock));
   },
 );
 
 When(
   /^the client enters quantity (-?\d+(?:\.\d+)?)$/,
   async function (quantity) {
-    await quantityInput(this.page).fill(String(quantity));
+    await this.page.getByTestId("buy-quantity").fill(quantity);
   },
 );
 
-Then(
-  "the total price should update to {float}",
-  async function (expectedTotal) {
-    const total = await getTotalPrice(this.page);
-    assert.equal(total, expectedTotal);
-  },
-);
-
-Then("the purchase should not be submitted", async function () {
-  assert.match(this.page.url(), /buy/);
+Then("the total price should update to {float}", async function (expectedTotal) {
+  await expect(this.page.getByTestId("buy-total-price")).toHaveText(expectedTotal.toFixed(2));
 });
 
-// UI-CLIENT-002: Blank quantity
+async function assertNoPurchase(world) {
+  assert.match(world.page.url(), /\/buy$/);
+  assert.deepEqual(await plantState(world, world.plant), world.before);
+}
+
+Then("the purchase should not be submitted", async function () {
+  await assertNoPurchase(this);
+});
+
+// UI-CLIENT-002 to UI-CLIENT-004: Quantity validation
 
 When("the client leaves the purchase quantity blank", async function () {
-  await openBuyPage(this.page, PLANT_A_ID);
-  await quantityInput(this.page).fill("");
+  await this.page.getByTestId("buy-quantity").fill("");
 });
 
 When("attempts to submit the purchase", async function () {
-  await confirmButton(this.page).click();
+  await this.page.getByTestId("confirm-purchase").click();
 });
 
-Then(
-  "the quantity error {string} should be displayed",
-  async function (message) {
-    const error = this.page.getByText(message, { exact: true });
-
-    await error.waitFor();
-    assert.equal(await error.isVisible(), true);
-  },
-);
+Then("the quantity error {string} should be displayed", async function (message) {
+  await expect(this.page.getByTestId("buy-quantity-error")).toHaveText(message);
+});
 
 Then("no purchase should be created", async function () {
-  assert.match(this.page.url(), /buy/);
+  await assertNoPurchase(this);
 });
-
-// UI-CLIENT-003: Fractional quantity
-// UI-CLIENT-004: Negative quantity
-// Both use the shared quantity-entry step above.
 
 // UI-CLIENT-005: Quantity above available stock
-
-Given("the available stock is {int}", async function (stock) {
-  this.expectedStock = stock;
-
-  await openBuyPage(this.page, PLANT_A_ID);
-
-  this.initialStock = await getDisplayedStock(this.page);
-  this.initialPurchases = await getPurchaseRows(this.page);
-
-  assert.equal(this.initialStock, stock);
-});
 
 When(
   "the client attempts to purchase more than the available stock",
   async function () {
-    await quantityInput(this.page).fill(String(this.expectedStock + 1));
-
-    await confirmButton(this.page).click();
+    await this.page.getByTestId("buy-quantity").fill(String(this.plant.quantity + 1));
+    await this.page.getByTestId("confirm-purchase").click();
   },
 );
 
 Then("the stock error {string} should be displayed", async function (message) {
-  const error = this.page.getByText(message, { exact: true });
-
-  await error.waitFor();
-  assert.equal(await error.isVisible(), true);
+  await expect(this.page.getByText(message).first()).toBeVisible();
 });
 
 Then(
   "the UI stock and purchase history should remain unchanged",
   async function () {
-    const currentStock = await getDisplayedStock(this.page);
-    const currentPurchases = await getPurchaseRows(this.page);
-
-    assert.equal(currentStock, this.initialStock);
-    assert.deepEqual(currentPurchases, this.initialPurchases);
+    await assertNoPurchase(this);
   },
 );
 
 // UI-CLIENT-006: Purchase all available stock
 
-When(
-  "the client purchases all {int} available units",
-  async function (quantity) {
-    await openBuyPage(this.page, PLANT_A_ID);
+When("the client purchases all {int} available units", async function (quantity) {
+  await this.page.getByTestId("buy-quantity").fill(String(quantity));
+  await this.page.getByTestId("confirm-purchase").click();
+});
 
-    await quantityInput(this.page).fill(String(quantity));
-    await confirmButton(this.page).click();
+Then("the client should be redirected to the purchases page", async function () {
+  await expect(this.page).toHaveURL(/\/client\/purchases/);
+});
 
-    await this.page.waitForLoadState("domcontentloaded");
-  },
-);
-
-Then(
-  "the client should be redirected to the purchases page",
-  async function () {
-    await this.page.waitForURL("**/client/purchases");
-    assert.match(this.page.url(), /client\/purchases/);
-  },
-);
-
-Then(
-  "the success message {string} should be displayed",
-  async function (message) {
-    await this.page.getByText(message, { exact: true }).waitFor();
-  },
-);
+Then("the success message {string} should be displayed", async function (message) {
+  await expect(this.page.getByTestId("page-alert")).toContainText(message);
+});
 
 Then("the remaining stock should be {int}", async function (expectedStock) {
-  await openBuyPage(this.page, PLANT_A_ID);
+  await openBuyPage(this.page, this.plant);
+  await expect(this.page.getByTestId("buy-available-stock")).toHaveText(String(expectedStock));
+});
 
-  const actualStock = await getDisplayedStock(this.page);
-  assert.equal(actualStock, expectedStock);
+Then("the sale should record {int} units", async function (quantity) {
+  const { sales } = await plantState(this, this.plant);
+  assert.deepEqual(sales.map((sale) => sale.quantity), [quantity]);
 });
 
 // UI-CLIENT-007: Out-of-stock plant
 
 Given("the selected plant has zero stock", async function () {
-  this.outOfStockPlantId = PLANT_C_ID;
+  await createPlant(this, 50, 0);
 });
 
 When("the client opens the purchase page", async function () {
-  await openBuyPage(this.page, this.outOfStockPlantId);
+  await openBuyPage(this.page, this.plant);
 });
 
 Then("the warning {string} should be displayed", async function (message) {
-  await this.page.getByText(message, { exact: true }).waitFor();
+  const warning = this.page.getByTestId("out-of-stock-message");
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText(message);
 });
 
 Then("the Confirm Purchase button should be disabled", async function () {
-  assert.equal(await confirmButton(this.page).isDisabled(), true);
+  await expect(this.page.getByTestId("confirm-purchase")).toBeDisabled();
 });
 
 // UI-CLIENT-008: Unknown plant
@@ -230,159 +184,173 @@ Then("the Confirm Purchase button should be disabled", async function () {
 When(
   "the client opens the purchase page for an unknown plant ID",
   async function () {
-    await openBuyPage(this.page, 999999);
+    const { headers } = await getAdminAuth(this);
+    const id = await findUnusedId(this.api, headers, PLANTS_ENDPOINT);
+    await this.page.goto(BUY_URL(id));
   },
 );
 
 Then("the error {string} should be displayed", async function (message) {
-  await this.page.getByText(message, { exact: true }).waitFor();
+  await expect(this.page.getByTestId("not-found-message")).toBeVisible();
+  await expect(this.page.getByTestId("not-found-message")).toHaveText(message);
+  await expect(this.page.getByTestId("confirm-purchase")).toBeHidden();
 });
 
 // UI-CLIENT-009: Guest login and return
 
 Given("the client is not logged in", async function () {
-  await this.page.goto(LOGIN_URL);
+  await getActiveClientAuth(this);
 });
 
+Given(
+  "a purchasable plant with unit price {int} and stock {int} exists",
+  async function (price, stock) {
+    await createPlant(this, price, stock);
+  },
+);
+
 When("the guest opens a protected Buy Plant page", async function () {
-  this.originalBuyUrl = BUY_URL(PLANT_A_ID);
-  await this.page.goto(this.originalBuyUrl);
+  await this.page.goto(BUY_URL(this.plant.id));
 });
 
 Then(
   "the guest should be redirected to the client login page",
   async function () {
-    await this.page.waitForURL("**/client/login");
-    assert.match(this.page.url(), /client\/login/);
+    await expect(this.page).toHaveURL(/\/client\/login/);
   },
 );
 
 When("the guest logs in successfully", async function () {
-  await this.page.getByTestId("login-username").fill("user");
-  await this.page.getByTestId("login-password").fill("User@123");
-  await this.page.getByTestId("login-submit").click();
-
-  await this.page.waitForLoadState("domcontentloaded");
+  await submitLogin(this.page, credentials("client"));
 });
 
 Then("the original purchase page should be displayed", async function () {
-  await this.page.waitForURL(`**/client/plants/${PLANT_A_ID}/buy`);
-  assert.match(this.page.url(), /client\/plants\/1\/buy/);
+  await expect(this.page).toHaveURL(new RegExp(`${BUY_URL(this.plant.id)}$`));
+  await expect(this.page.getByTestId("buy-plant-name")).toHaveText(this.plant.name);
 });
 
 // UI-CLIENT-010: Stock changes while purchase page is open
 
-Given("the purchase page initially shows stock {int}", async function (stock) {
-  this.initialStock = stock;
-
-  await openBuyPage(this.page, PLANT_A_ID);
-
-  const actualStock = await getDisplayedStock(this.page);
-  assert.equal(actualStock, stock);
-});
-
 When("the available stock decreases to {int}", async function (stock) {
-  // Requires a separate Admin session or stock-update API.
-  // Mark as pending until that workflow is implemented.
-  return "pending";
-});
-
-When("the client attempts to purchase {int} units", async function (quantity) {
-  await quantityInput(this.page).fill(String(quantity));
-  await confirmButton(this.page).click();
+  // An Admin sale reduces the stock while the client's page stays open.
+  await createAdminSaleFixture(this, this.plant.id, this.plant.quantity - stock);
+  this.before = await plantState(this, this.plant);
+  assert.equal(this.before.stock, stock);
 });
 
 Then("no additional stock should be deducted", async function () {
-  const actualStock = await getDisplayedStock(this.page);
-  assert.equal(actualStock, this.updatedStock);
+  await assertNoPurchase(this);
 });
 
 // UI-CLIENT-011: Purchase history details
 
-Given("the client has an existing purchase", async function () {
-  await this.page.goto(PURCHASES_URL);
-});
+Given(
+  "the client bought {int} units at {int} before the plant price changed to {int}",
+  async function (quantity, oldPrice, newPrice) {
+    await createPlant(this, oldPrice, 5);
+    this.sale = await purchaseAs(this, this.clientAuth.headers, this.plant.id, quantity);
+    const updated = await updatePlant(this, this.plant.id, { price: newPrice });
+    assert.equal(updated.price, newPrice);
+  },
+);
 
 When("the client opens My Purchases", async function () {
-  await this.page.goto(PURCHASES_URL);
-  await this.page.waitForLoadState("domcontentloaded");
+  await openPurchases(this.page);
 });
 
 Then(
   "the purchase history should display plant name, quantity, unit price, total price and purchase date",
   async function () {
-    const headings = [
-      /plant name/i,
-      /quantity/i,
-      /unit price/i,
-      /total price/i,
-      /purchase date/i,
-    ];
+    // The app labels the plant name column "Plant".
+    await expect(this.page.locator("#purchases-table thead th")).toContainText([
+      "Plant",
+      "Quantity",
+      "Unit Price",
+      "Total Price",
+      "Purchase Date",
+    ]);
 
-    for (const heading of headings) {
-      const count = await this.page
-        .getByRole("columnheader", { name: heading })
-        .count();
-
-      assert.ok(count > 0, `Missing column: ${heading}`);
-    }
+    const row = purchaseRow(this.page, this.sale.id);
+    await expect(row.locator(".purchase-plant")).toHaveText(this.plant.name);
+    await expect(row.locator(".purchase-quantity")).toHaveText("2");
+    await expect(row.locator(".purchase-date")).toHaveText(/\d{2} \w{3} \d{4}/);
   },
 );
 
 Then("the historical unit price should remain {float}", async function (price) {
-  const value = price.toFixed(2);
-  await this.page.getByText(value, { exact: false }).first().waitFor();
+  await expect(
+    purchaseRow(this.page, this.sale.id).locator(".purchase-unit-price"),
+  ).toHaveText(price.toFixed(2));
 });
 
-Then(
-  "the historical total price should remain {float}",
-  async function (total) {
-    const value = total.toFixed(2);
-    await this.page.getByText(value, { exact: false }).first().waitFor();
-  },
-);
+Then("the historical total price should remain {float}", async function (total) {
+  await expect(
+    purchaseRow(this.page, this.sale.id).locator(".purchase-total"),
+  ).toHaveText(total.toFixed(2));
+});
 
 // UI-CLIENT-012: Sort by total price
 
 Given(
   "the client has purchases with total prices {int}, {int} and {int}",
   async function (first, second, third) {
-    this.expectedTotals = [first, second, third];
-    await this.page.goto(PURCHASES_URL);
+    await createPlant(this, 100, 10);
+    for (const total of [first, second, third]) {
+      await purchaseAs(this, this.clientAuth.headers, this.plant.id, total / 100);
+    }
+    await openPurchases(this.page);
   },
 );
 
+async function sortByTotalPrice(page, direction) {
+  const header = page.locator('#purchases-table th[data-sort="totalPrice"]');
+  // Each click switches the direction.
+  for (let click = 0; click < 2; click++) {
+    if ((await header.getAttribute("aria-sort")) === direction) return;
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes("sortBy=totalPrice")),
+      header.getByRole("button").click(),
+    ]);
+  }
+  await expect(header).toHaveAttribute("aria-sort", direction);
+}
+
+async function assertTotals(world, expected) {
+  const rows = world.page
+    .locator("#purchases-body tr")
+    .filter({ hasText: world.plant.name });
+  await expect(rows.locator(".purchase-total")).toHaveText(expected);
+}
+
 When("the client sorts purchases by total price ascending", async function () {
-  await this.page.getByLabel(/sort/i).selectOption({
-    label: "Total Price - Ascending",
-  });
+  await sortByTotalPrice(this.page, "ascending");
 });
 
 Then("purchases should appear in ascending numeric order", async function () {
-  const rows = await getPurchaseRows(this.page);
-  assert.ok(rows.length > 0, "No purchase rows found.");
+  await assertTotals(this, ["100.00", "200.00", "300.00"]);
 });
 
 When("the client sorts purchases by total price descending", async function () {
-  await this.page.getByLabel(/sort/i).selectOption({
-    label: "Total Price - Descending",
-  });
+  await sortByTotalPrice(this.page, "descending");
 });
 
 Then("purchases should appear in descending numeric order", async function () {
-  const rows = await getPurchaseRows(this.page);
-  assert.ok(rows.length > 0, "No purchase rows found.");
+  await assertTotals(this, ["300.00", "200.00", "100.00"]);
 });
 
 // UI-CLIENT-013: Empty purchase history
 
 Given("the client has no purchase history", async function () {
-  // Requires a dedicated account with no purchase records.
-  return "pending";
+  const response = await this.api.get("/api/client/purchases", { headers: this.clientAuth.headers });
+  assert.equal(
+    (await response.json()).data.totalElements,
+    0,
+    "This scenario needs a client account with no purchases.",
+  );
 });
 
 Then("the message {string} should be displayed", async function (message) {
-  await this.page.getByText(message, { exact: true }).waitFor();
+  await expect(this.page.getByText(message, { exact: true })).toBeVisible();
 });
 
 // UI-CLIENT-014: Client purchase privacy
@@ -390,85 +358,59 @@ Then("the message {string} should be displayed", async function (message) {
 Given(
   "Client A and Client B have separate purchase histories",
   async function () {
-    this.clientA = {
-      username: process.env.CLIENT_A_USERNAME,
-      password: process.env.CLIENT_A_PASSWORD,
-    };
+    const clientA = await getActiveClientAuth(this);
+    this.clientB = await getClientB(this);
 
-    this.clientB = {
-      username: process.env.CLIENT_B_USERNAME,
-      password: process.env.CLIENT_B_PASSWORD,
-    };
+    const plantA = await createFixturePlant(this, { prefix: "CliA", quantity: 5 });
+    const plantB = await createFixturePlant(this, { prefix: "CliB", quantity: 5 });
+    this.saleA = await purchaseAs(this, clientA.headers, plantA.id, 1);
+    this.saleB = await purchaseAs(this, this.clientB.headers, plantB.id, 1);
 
-    if (
-      !this.clientA.username ||
-      !this.clientA.password ||
-      !this.clientB.username ||
-      !this.clientB.password
-    ) {
-      return "pending";
-    }
+    await loginClient(this.page);
   },
 );
 
 When("Client A opens My Purchases", async function () {
-  await this.page.goto(LOGIN_URL);
-
-  await this.page.getByTestId("login-username").fill(this.clientA.username);
-  await this.page.getByTestId("login-password").fill(this.clientA.password);
-  await this.page.getByTestId("login-submit").click();
-
-  await this.page.goto(PURCHASES_URL);
-
-  this.clientAPurchases = await getPurchaseRows(this.page);
+  await openPurchases(this.page);
 });
 
 Then("only Client A purchases should be displayed", async function () {
-  assert.ok(Array.isArray(this.clientAPurchases));
+  await expect(purchaseRow(this.page, this.saleA.id)).toBeVisible();
+  await expect(purchaseRow(this.page, this.saleB.id)).toHaveCount(0);
 });
 
 When("Client B opens My Purchases", async function () {
-  await this.page.context().clearCookies();
-  await this.page.goto(LOGIN_URL);
-
-  await this.page.getByTestId("login-username").fill(this.clientB.username);
-  await this.page.getByTestId("login-password").fill(this.clientB.password);
-  await this.page.getByTestId("login-submit").click();
-
-  await this.page.goto(PURCHASES_URL);
-
-  this.clientBPurchases = await getPurchaseRows(this.page);
+  // A separate browser context keeps the two logins apart.
+  const context = await this.context.browser().newContext({ baseURL: this.baseURL });
+  this.extraContexts.push(context);
+  this.pageB = await context.newPage();
+  await loginClient(this.pageB, this.clientB);
+  await openPurchases(this.pageB);
 });
 
 Then("only Client B purchases should be displayed", async function () {
-  assert.ok(Array.isArray(this.clientBPurchases));
+  await expect(purchaseRow(this.pageB, this.saleB.id)).toBeVisible();
+  await expect(purchaseRow(this.pageB, this.saleA.id)).toHaveCount(0);
 });
 
 // UI-CLIENT-015: Admin deletes purchase
 
 Given("Client A has an existing purchase", async function () {
-  await this.page.goto(PURCHASES_URL);
+  const clientA = await getActiveClientAuth(this);
+  await createPlant(this, 200, 5);
+  this.sale = await purchaseAs(this, clientA.headers, this.plant.id, 1);
 
-  this.purchaseRowsBeforeDeletion = await getPurchaseRows(this.page);
-
-  assert.ok(
-    this.purchaseRowsBeforeDeletion.length > 0,
-    "Client A must have an existing purchase.",
-  );
+  await loginClient(this.page);
+  await openPurchases(this.page);
+  await expect(purchaseRow(this.page, this.sale.id)).toBeVisible();
 });
 
 When("an administrator deletes that sale", async function () {
-  // Requires the verified Admin login and sale-deletion workflow.
-  return "pending";
+  const { headers } = await getAdminAuth(this);
+  const response = await this.api.delete(`${SALES_ENDPOINT}/${this.sale.id}`, { headers });
+  assert.equal(response.status(), 200);
 });
 
 Then("the deleted purchase should no longer be displayed", async function () {
-  await this.page.reload();
-
-  const rows = await getPurchaseRows(this.page);
-
-  assert.ok(
-    rows.length < this.purchaseRowsBeforeDeletion.length,
-    "Deleted purchase is still displayed.",
-  );
+  await expect(purchaseRow(this.page, this.sale.id)).toHaveCount(0);
 });

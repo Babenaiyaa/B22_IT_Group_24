@@ -1,4 +1,4 @@
-@client-purchases-ui
+@client-purchases-ui @ui
 Feature: Client Purchases UI
   As a client
   I want to purchase plants and view my purchase history
@@ -15,6 +15,7 @@ Feature: Client Purchases UI
   @UI-CLIENT-002
   Scenario: Display an error when quantity is blank
     Given the client is logged in
+    And an available plant with unit price 200 and stock 5 exists
     When the client leaves the purchase quantity blank
     And attempts to submit the purchase
     Then the quantity error "Quantity is required" should be displayed
@@ -23,21 +24,25 @@ Feature: Client Purchases UI
   @UI-CLIENT-003
   Scenario: Reject fractional purchase quantity
     Given the client is logged in
+    And an available plant with unit price 200 and stock 5 exists
     When the client enters quantity 1.5
+    And attempts to submit the purchase
     Then the quantity error "Quantity must be a whole number" should be displayed
     And no purchase should be created
 
   @UI-CLIENT-004
   Scenario: Reject negative purchase quantity
     Given the client is logged in
+    And an available plant with unit price 200 and stock 5 exists
     When the client enters quantity -1
+    And attempts to submit the purchase
     Then the quantity error "Quantity must be greater than 0" should be displayed
     And no purchase should be created
 
   @UI-CLIENT-005
   Scenario: Prevent purchasing more than the available stock
     Given the client is logged in
-    And the available stock is 5
+    And an available plant with unit price 200 and stock 5 exists
     When the client attempts to purchase more than the available stock
     Then the stock error "Only 5 items available in stock" should be displayed
     And the UI stock and purchase history should remain unchanged
@@ -45,11 +50,12 @@ Feature: Client Purchases UI
   @UI-CLIENT-006
   Scenario: Successfully purchase all available stock
     Given the client is logged in
-    And the available stock is 5
+    And an available plant with unit price 200 and stock 5 exists
     When the client purchases all 5 available units
     Then the client should be redirected to the purchases page
-    And the success message "Purchase completed successfully" should be displayed
+    And the success message "Purchase completed successfully." should be displayed
     And the remaining stock should be 0
+    And the sale should record 5 units
 
   @UI-CLIENT-007
   Scenario: Prevent purchasing an out-of-stock plant
@@ -68,6 +74,7 @@ Feature: Client Purchases UI
   @UI-CLIENT-009
   Scenario: Redirect a guest to login when accessing a protected purchase page
     Given the client is not logged in
+    And a purchasable plant with unit price 200 and stock 5 exists
     When the guest opens a protected Buy Plant page
     Then the guest should be redirected to the client login page
     When the guest logs in successfully
@@ -76,16 +83,17 @@ Feature: Client Purchases UI
   @UI-CLIENT-010
   Scenario: Validate stock changes while the purchase page is open
     Given the client is logged in
-    And the purchase page initially shows stock 5
+    And an available plant with unit price 200 and stock 5 exists
+    And the client enters quantity 4
     When the available stock decreases to 2
-    And the client attempts to purchase 4 units
+    And attempts to submit the purchase
     Then the stock error "Only 2 items available in stock" should be displayed
     And no additional stock should be deducted
 
   @UI-CLIENT-011
   Scenario: Display correct purchase history details
     Given the client is logged in
-    And the client has an existing purchase
+    And the client bought 2 units at 200 before the plant price changed to 250
     When the client opens My Purchases
     Then the purchase history should display plant name, quantity, unit price, total price and purchase date
     And the historical unit price should remain 200.00
@@ -94,7 +102,7 @@ Feature: Client Purchases UI
   @UI-CLIENT-012
   Scenario: Sort purchase history by total price
     Given the client is logged in
-    And the client has purchases with total prices 100, 200 and 300
+    And the client has purchases with total prices 100, 300 and 200
     When the client sorts purchases by total price ascending
     Then purchases should appear in ascending numeric order
     When the client sorts purchases by total price descending

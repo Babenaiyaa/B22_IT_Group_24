@@ -8,7 +8,7 @@ const {
   ensureExactNamedPlant,
   ensureMinimumPlants,
   getActiveClientCredentials
-} = require('../../../support/catalog');
+} = require('../support/catalog');
 
 const money = (value) => Number(String(value).replace(/,/g, ''));
 

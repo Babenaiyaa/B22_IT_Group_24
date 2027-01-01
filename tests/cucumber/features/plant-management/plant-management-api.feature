@@ -1,5 +1,5 @@
 @plant-management @api
-Feature: Admin Plant Management API
+Feature: Admin Plant Management API (224256R)
   Cases PM-API-001 to PM-API-015 from the test case workbook, plus API checks for submitted bug reports.
 
   Background:

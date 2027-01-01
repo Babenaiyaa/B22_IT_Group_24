@@ -1,5 +1,5 @@
 @plant-management @ui
-Feature: Admin Plant Management pages
+Feature: Admin Plant Management UI (224256R)
   Cases PM-UI-001 to PM-UI-015 from the test case workbook, plus UI checks for submitted bug reports.
 
   Background:

@@ -8,6 +8,9 @@
     "test:ui": "playwright test tests/ui",
     "test:api": "playwright test tests/api",
     "test:cucumber": "cucumber-js",
+    "test:catalog": "cucumber-js --profile catalog",
+    "test:catalog:api": "cucumber-js --profile catalogApi",
+    "test:catalog:ui": "cucumber-js --profile catalogUi",
     "test:headed": "playwright test --headed",
     "report": "playwright show-report"
   },

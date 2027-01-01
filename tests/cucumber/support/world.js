@@ -1,25 +1,60 @@
-const { setWorldConstructor, setDefaultTimeout, AfterAll, Before, After } = require('@cucumber/cucumber');
+const fs = require('node:fs');
+const path = require('node:path');
+const { setWorldConstructor, setDefaultTimeout, AfterAll, Before, After, Status } = require('@cucumber/cucumber');
 const { chromium, request } = require('playwright');
 const { findClient, loginApi, setUserStatus } = require('../../support/api');
+const { cleanupCatalogFixtures } = require('../../support/catalog');
 
 setDefaultTimeout(30 * 1000);
+
+const REPORTS_DIR = path.resolve(process.cwd(), 'reports');
+const SCREENSHOTS_DIR = path.join(REPORTS_DIR, 'screenshots');
+fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
 
 let browser;
 
 class CustomWorld {
-  constructor() {
+  constructor({ attach }) {
+    this.attach = attach;
     this.baseURL = process.env.BASE_URL || 'http://localhost:8080';
+    this.createdPlants = [];
+    this.createdCategories = [];
+    this.extraContexts = [];
   }
 }
 
-Before(async function () {
-  browser ||= await chromium.launch({ headless: process.env.HEADED !== '1' });
-  this.context = await browser.newContext({ baseURL: this.baseURL });
-  this.page = await this.context.newPage();
+Before(async function (scenario) {
+  const tags = scenario.pickle.tags.map((tag) => tag.name);
+  const apiOnly = tags.includes('@api') && !tags.includes('@ui');
+  if (!apiOnly) {
+    browser ||= await chromium.launch({ headless: process.env.HEADED !== '1' });
+    this.context = await browser.newContext({ baseURL: this.baseURL });
+    this.page = await this.context.newPage();
+  }
   this.api = await request.newContext({ baseURL: this.baseURL });
 });
 
-After(async function () {
+After(async function (scenario) {
+  const tags = scenario.pickle.tags.map((tag) => tag.name);
+  if (scenario.result?.status === Status.FAILED && this.page) {
+    try {
+      const idTag = tags.find((tag) => /^@(?:UI|API)-CLIENT-CAT-\d+$/i.test(tag))?.slice(1) || 'scenario';
+      const safeName = `${idTag}_${scenario.pickle.name}`
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '_')
+        .slice(0, 80);
+      const filePath = path.join(SCREENSHOTS_DIR, `${safeName}_${Date.now()}.png`);
+      const buffer = await this.page.screenshot({ path: filePath, fullPage: true });
+      if (this.attach) {
+        await this.attach(buffer, 'image/png');
+      }
+    } catch (error) {
+      console.warn(`Screenshot capture warning: ${error.message}`);
+    }
+  }
+
+  await cleanupCatalogFixtures(this);
+
   if (this.client && this.originalStatus && this.originalStatus !== 'ACTIVE') {
     try {
       const auth = await loginApi(this.api, 'admin');
@@ -29,6 +64,7 @@ After(async function () {
       console.warn(`Cucumber cleanup warning: ${error.message}`);
     }
   }
+
   await this.api?.dispose();
   await this.context?.close();
 });

@@ -4,7 +4,7 @@ const sharedRequire = [
   'tests/ui/**/*.steps.js'
 ];
 
-const allureFormat = 'allure-cucumberjs/reporter';
+const allureFormat = 'allure-cucumberjs/reporter:allure-results/.allure.log';
 
 // The group report holds 180 cases: 15 UI and 15 API for each of the 6 members.
 // Extra bug checks that are not workbook cases are tagged @beyond-workbook; run them with the "everything" profile.

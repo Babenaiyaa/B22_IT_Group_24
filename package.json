@@ -4,12 +4,13 @@
   "private": true,
   "description": "Playwright automation for the User Management and Admin Dashboard cases in the supplied test-case workbook.",
   "scripts": {
-    "test": "playwright test",
-    "test:ui": "playwright test tests/ui",
-    "test:api": "playwright test tests/api",
-    "test:api:all": "npm run test:api; cucumber-js --profile apiAll",
-    "test:ui:all": "npm run test:ui; cucumber-js --profile uiAll",
-    "test:all": "npm test; npm run test:cucumber",
+    "test": "cucumber-js",
+    "test:ui": "cucumber-js --profile uiAll",
+    "test:api": "cucumber-js --profile apiAll",
+    "test:admin:all": "cucumber-js tests/cucumber/features/admin-dashboard-api.feature tests/cucumber/features/user-management-api.feature tests/cucumber/features/admin-workflows.feature",
+    "test:api:all": "cucumber-js --profile apiAll",
+    "test:ui:all": "cucumber-js --profile uiAll",
+    "test:all": "cucumber-js",
     "test:cucumber": "cucumber-js",
     "test:sales": "cucumber-js --profile sales",
     "test:sales:api": "cucumber-js --profile salesApi",
@@ -17,7 +18,7 @@
     "test:catalog": "cucumber-js --profile catalog",
     "test:catalog:api": "cucumber-js --profile catalogApi",
     "test:catalog:ui": "cucumber-js --profile catalogUi",
-    "test:headed": "playwright test --headed",
+    "test:headed": "node scripts/run-cucumber-headed.js",
     "report": "playwright show-report"
   },
   "devDependencies": {

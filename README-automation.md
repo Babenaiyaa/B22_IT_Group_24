@@ -1,6 +1,6 @@
 # QA Training App test automation
 
-Playwright automation for the API and UI cases present in the supplied test-case workbook. The suite targets the Admin Dashboard and User Management only; it does not add unrelated application coverage.
+Playwright-backed Cucumber automation for the API and UI cases present in the supplied test-case workbook. The suite targets the Admin Dashboard and User Management only; it does not add unrelated application coverage.
 
 ## Run
 
@@ -41,10 +41,11 @@ API login routes, request schemas, and response fields were taken from Swagger. 
 
 ## Workbook case mapping
 
-- `tests/api/user-management.spec.js`: API-USER-001/002/003/004/006/007/011/015/020 (precondition-gated where the workbook requires more data than exists).
-- `tests/api/admin-dashboard.spec.js`: each listed API-DASH-001/002/003/004/005/006/007/008/012 is asserted separately; threshold and sale cases use temporary fixtures.
-- `tests/ui/admin-workflows.spec.js`: each UI case is named by its workbook ID; UI-DASH-006 now submits a sale in the Admin Sales form and checks dashboard/list deltas.
-- `tests/cucumber/features/admin-workflows.feature`: readable Cucumber scenarios for the core admin dashboard and user-management journeys.
-- `tests/cucumber/support/world.js` and `tests/cucumber/support/admin-workflows.steps.js`: Cucumber hooks and Playwright-backed step definitions. These run alongside, rather than replace, the detailed Playwright specs.
+- `tests/cucumber/features/admin-dashboard-api.feature` and `tests/cucumber/features/user-management-api.feature`: Cucumber scenarios migrated from the API specs.
+- `tests/cucumber/features/admin-workflows.feature`: Cucumber scenarios migrated from the Admin dashboard and User Management UI spec.
+- `tests/api/*-api.steps.js` and `tests/ui/admin-workflows-ui.steps.js`: Playwright-backed Cucumber step definitions for those scenarios.
+- `tests/cucumber/support/world.js`: Cucumber hooks, Playwright browser/page setup, API request setup, and fixture cleanup.
+
+Run all migrated API and UI scenarios in one Cucumber/Playwright run with `npm test` or `npm run test:all`. Use `npm run test:admin:all` to run only the migrated Admin Dashboard API, User Management API, and Admin UI feature files.
 
 The workbook's API-USER-015 title/precondition describes invalidating an existing Client token, while its steps and expected result describe requesting page 999. The test asserts both sets of conditions so neither part of that inconsistent row is silently omitted. Assertions follow the workbook's expected results; known User Management and dashboard-count defects will therefore still fail until fixed in the app.

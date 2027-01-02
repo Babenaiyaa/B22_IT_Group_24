@@ -30,6 +30,7 @@ Before(async function (scenario) {
   const apiOnly = tags.includes('@api') && !tags.includes('@ui');
   if (!apiOnly) {
     browser ||= await chromium.launch({ headless: process.env.HEADED !== '1' });
+    this.browser = browser;
     this.context = await browser.newContext({ baseURL: this.baseURL });
     this.page = await this.context.newPage();
   }

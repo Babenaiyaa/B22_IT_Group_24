@@ -1,6 +1,6 @@
 # QA Training App automation
 
-Playwright API and UI automation for the Admin User Management and Admin Dashboard cases in `admin user management and admin summary Test case report.xlsx`.
+Playwright-backed Cucumber API and UI automation for the Admin User Management and Admin Dashboard cases in `admin user management and admin summary Test case report.xlsx`.
 
 ## Fresh clone and install
 
@@ -22,10 +22,10 @@ $env:BASE_URL = 'http://localhost:8080'
 ## Run tests
 
 ```powershell
-npm test                 # all API and UI tests
-npm run test:api          # API tests only
-npm run test:ui           # UI tests only
-npm run test:headed       # headed browser run
+npm test                  # all Cucumber scenarios, executed with Playwright
+npm run test:api           # API scenarios only
+npm run test:ui            # UI scenarios only
+npm run test:admin:all     # migrated Admin API and UI scenarios
 npm run report            # open the latest HTML report
 ```
 

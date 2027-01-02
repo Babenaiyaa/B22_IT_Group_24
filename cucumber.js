@@ -4,7 +4,7 @@ const sharedRequire = [
   'tests/ui/**/*.steps.js'
 ];
 
-const allureFormat = 'allure-cucumberjs/reporter';
+const allureFormat = 'allure-cucumberjs/reporter:allure-results/.allure.log';
 
 module.exports = {
   default: {

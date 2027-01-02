@@ -18,10 +18,14 @@
     "test:catalog:api": "cucumber-js --profile catalogApi",
     "test:catalog:ui": "cucumber-js --profile catalogUi",
     "test:headed": "playwright test --headed",
-    "report": "playwright show-report"
+    "report": "playwright show-report",
+    "report:allure": "allure generate allure-results --clean -o allure-report && allure open allure-report"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^12.9.0",
-    "@playwright/test": "^1.57.0"
+    "@playwright/test": "^1.57.0",
+    "allure-commandline": "^2.46.2",
+    "allure-cucumberjs": "^3.17.0",
+    "allure-playwright": "^3.17.0"
   }
 }

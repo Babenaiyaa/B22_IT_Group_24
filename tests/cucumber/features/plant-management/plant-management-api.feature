@@ -93,13 +93,13 @@ Feature: Admin Plant Management API (224256R)
     And the API message should be "You do not have permission to access this resource"
 
   # The bug scenarios assert the SRS v2.2 behaviour, so they fail until the app is fixed.
-  @bug @beyond-workbook
+  @bug
   Scenario: BUG-009 Every plant appears once across the API list pages
     Given more than 10 plants exist
     When I request every page of the plant list with size 10
     Then the pages should contain every plant exactly once
 
-  @bug @beyond-workbook
+  @bug
   Scenario: BUG-010 Reject a price of 0 through the API
     When I create a plant through the API with price 0
     Then the API request should fail with status 400

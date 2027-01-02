@@ -91,14 +91,14 @@ Feature: Admin Plant Management UI (224256R)
     And the plant should be saved with the updated details
 
   # The bug scenarios assert the SRS v2.2 behaviour, so they fail until the app is fixed.
-  @bug @beyond-workbook
+  @bug
   Scenario: BUG-009 Page 2 continues from page 1
     Given more than 10 plants exist
     When I open the Plants page
     And I go to page 2 of the plant list
     Then page 2 should show the plants that follow page 1
 
-  @bug @beyond-workbook
+  @bug
   Scenario: BUG-010 Reject a price of 0 in the form
     When I save a new plant in the form with price "0"
     Then the "price" field should show the error "Price must be greater than 0"

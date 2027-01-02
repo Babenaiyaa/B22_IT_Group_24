@@ -102,18 +102,18 @@ Feature: Plant Catalog & Plant Details (Client/Guest) - API
     Then the catalog API response status should be 405
     And the catalog error response should have success false and message "Method POST is not supported for this endpoint"
 
-  @API-CLIENT-CAT-016 @BUG_CAT_001 @beyond-workbook
+  @API-CLIENT-CAT-016 @BUG_CAT_001
   Scenario: Large valid page number should return empty list without server error
     When a Guest sends GET "/api/client/public/plants?page=178956972&size=12"
     Then the catalog API response status should be 200 for out-of-range page without HTTP 500
     And the catalog response content should be empty
 
-  @API-CLIENT-CAT-017 @BUG_CAT_002 @beyond-workbook
+  @API-CLIENT-CAT-017 @BUG_CAT_002
   Scenario: Reject invalid non-positive categoryId filter values
     When a Guest sends GET "/api/client/public/plants?categoryId=-1"
     Then the catalog API response status should be 400 for invalid non-positive categoryId "-1"
 
-  @API-CLIENT-CAT-018 @BUG_CAT_003 @beyond-workbook
+  @API-CLIENT-CAT-018 @BUG_CAT_003
   Scenario: Reject non-positive plant IDs with consistent validation error
     When a Guest sends GET "/api/client/public/plants/-1"
     Then the catalog API response status should be 400 for non-positive plant ID "-1"

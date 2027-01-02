@@ -1,6 +1,6 @@
 # QA Training App test automation
 
-Cucumber scenarios, driven by Playwright, for the group's test-case workbook: 180 scenarios, 15 UI and 15 API for each of the 6 members.
+Cucumber scenarios, driven by Playwright, for the group's test-case workbook: 188 scenarios. That is 15 UI and 15 API for each of the 6 members, plus 8 extra bug checks.
 
 ## Run
 
@@ -9,18 +9,17 @@ Prerequisites: Node.js 18+, Java (for the Allure report) and the application run
 ```powershell
 npm install
 npx playwright install chromium
-npm test                  # all 180 scenarios; clears old Allure results first
+npm test                  # all 188 scenarios; clears old Allure results first
 npm run report:allure     # build and open the Allure report
 ```
 
 Other commands:
 
 ```powershell
-npm run test:api          # 90 API scenarios
-npm run test:ui           # 90 UI scenarios
+npm run test:api          # 95 API scenarios
+npm run test:ui           # 93 UI scenarios
 npm run test:admin        # User Management and Dashboard (225060T)
 npm run test:category     # Category Management and Registration (224089G)
-npm run test:everything   # 188 scenarios: also the 8 extra bug checks
 $env:HEADED='1'; npm test
 ```
 
@@ -41,9 +40,9 @@ Defaults match the supplied credentials and local app URL. Override values as ne
 
 ## Scenario count
 
-- Each member has 15 UI and 15 API scenarios.
+- Each member has 15 UI and 15 API workbook scenarios.
 - 225060T has 35 workbook cases in 30 scenarios. These related cases share a scenario, and each ID is kept as a tag: API-USER-007/011, API-DASH-002/003, API-DASH-007/008, UI-USER-003/009 and UI-USER-005/007.
-- Eight extra bug checks that are not workbook cases are tagged `@beyond-workbook`. They run only with `npm run test:everything` or the plant catalog profiles.
+- Eight extra bug checks are not workbook cases: 4 in the plant catalog and 4 in plant management. They run with `npm test` like the rest.
 
 ## Test data
 

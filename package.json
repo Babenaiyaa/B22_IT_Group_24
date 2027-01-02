@@ -12,7 +12,6 @@
     "test:ui:all": "npm run test:ui",
     "test:all": "npm test",
     "test:cucumber": "npm test",
-    "test:everything": "npm run clean:allure && cucumber-js --profile everything",
     "test:admin": "cucumber-js --profile adminManagement",
     "test:category": "cucumber-js --profile categoryRegistration",
     "test:sales": "cucumber-js --profile sales",

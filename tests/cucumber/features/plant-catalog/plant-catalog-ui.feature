@@ -101,7 +101,7 @@ Feature: Plant Catalog & Plant Details (Client/Guest) - UI
     When the Guest clicks "Back to Catalog"
     Then the browser should return to "/client/plants"
 
-  @UI-CLIENT-CAT-016 @BUG_CAT_005 @beyond-workbook
+  @UI-CLIENT-CAT-016 @BUG_CAT_005
   Scenario: Leading-zero plant ID URL should resolve on Plant Details just like the API
     Given a valid plant ID 1 exists in the catalog
     When a Guest navigates directly to "/client/plants/01"

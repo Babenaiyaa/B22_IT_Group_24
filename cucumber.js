@@ -6,22 +6,13 @@ const sharedRequire = [
 
 const allureFormat = 'allure-cucumberjs/reporter:allure-results/.allure.log';
 
-// The group report holds 180 cases: 15 UI and 15 API for each of the 6 members.
-// Extra bug checks that are not workbook cases are tagged @beyond-workbook; run them with the "everything" profile.
-const workbookOnly = 'not @beyond-workbook';
+// The normal run holds all 188 scenarios: 180 workbook scenarios and 8 extra bug checks.
 
 module.exports = {
   default: {
     paths: ['tests/cucumber/features/**/*.feature'],
     require: sharedRequire,
-    tags: workbookOnly,
     format: ['progress', 'html:reports/cucumber-report.html', allureFormat],
-    formatOptions: { resultsDir: 'allure-results' }
-  },
-  everything: {
-    paths: ['tests/cucumber/features/**/*.feature'],
-    require: sharedRequire,
-    format: ['progress', 'html:reports/everything-report.html', allureFormat],
     formatOptions: { resultsDir: 'allure-results' }
   },
   adminManagement: {
@@ -75,14 +66,14 @@ module.exports = {
   apiAll: {
     paths: ['tests/cucumber/features/**/*.feature'],
     require: sharedRequire,
-    tags: `(@api or @client-purchases-api) and ${workbookOnly}`,
+    tags: '@api or @client-purchases-api',
     format: ['progress', 'html:reports/all-api-report.html', allureFormat],
     formatOptions: { resultsDir: 'allure-results' }
   },
   uiAll: {
     paths: ['tests/cucumber/features/**/*.feature'],
     require: sharedRequire,
-    tags: `(@ui or @client-purchases-ui) and ${workbookOnly}`,
+    tags: '@ui or @client-purchases-ui',
     format: ['progress', 'html:reports/all-ui-report.html', allureFormat],
     formatOptions: { resultsDir: 'allure-results' }
   }

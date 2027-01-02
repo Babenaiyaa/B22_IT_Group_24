@@ -1,6 +1,6 @@
 # QA Training App automation
 
-Cucumber and Playwright automation for the group's 180 API and UI test cases. See `README-automation.md` for details.
+Cucumber and Playwright automation for the group's 188 API and UI scenarios. See `README-automation.md` for details.
 
 ## Fresh clone and install
 
@@ -22,9 +22,9 @@ $env:BASE_URL = 'http://localhost:8080'
 ## Run tests
 
 ```powershell
-npm test                 # all 180 scenarios
-npm run test:api          # 90 API scenarios
-npm run test:ui           # 90 UI scenarios
+npm test                 # all 188 scenarios
+npm run test:api          # 95 API scenarios
+npm run test:ui           # 93 UI scenarios
 npm run report:allure     # build and open the Allure report
 ```
 

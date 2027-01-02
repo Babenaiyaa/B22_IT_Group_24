@@ -1,12 +1,30 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { setWorldConstructor, setDefaultTimeout, AfterAll, Before, After, Status } = require('@cucumber/cucumber');
+const { setWorldConstructor, setDefaultTimeout, setDefinitionFunctionWrapper, AfterAll, Before, After, Status } = require('@cucumber/cucumber');
 const { chromium, request } = require('playwright');
 const { findClient, loginApi, setUserStatus } = require('../../support/api');
 const { cleanupSalesFixtures } = require('../../support/sales');
 const { cleanupCatalogFixtures } = require('../../support/catalog');
 
 setDefaultTimeout(30 * 1000);
+
+// Allure recognises Playwright expect() failures by a "/" path, which never matches on Windows,
+// so it reports them as broken (yellow). Naming them as assertion errors makes them failed (red).
+// Other errors, such as timeouts while clicking, stay broken.
+class ExpectAssertionError extends Error {}
+
+setDefinitionFunctionWrapper(function (fn) {
+  return async function (...args) {
+    try {
+      return await fn.apply(this, args);
+    } catch (error) {
+      if (!error?.matcherResult) throw error;
+      const failure = new ExpectAssertionError(error.message, { cause: error });
+      failure.stack = error.stack;
+      throw failure;
+    }
+  };
+});
 
 const REPORTS_DIR = path.resolve(process.cwd(), 'reports');
 const SCREENSHOTS_DIR = path.join(REPORTS_DIR, 'screenshots');

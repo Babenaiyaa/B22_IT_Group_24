@@ -71,12 +71,13 @@ Feature: User Management and Admin Dashboard API (225060T)
     When I request the user list with "page=999"
     Then the API response status should be 200
     And the user list should be empty on page 999
+    And the user total should equal all active and inactive Clients
 
   @API-USER-020
   Scenario: API-USER-020 Clients with equal registration dates are ordered by ID
-    Given at least two Clients share the same registration date
     When I request the user list with "sortBy=registeredDate&sortDir=asc&size=100"
     Then the API response status should be 200
+    Given at least two Clients share the same registration date
     And Clients with equal registration dates should be ordered by ID
 
   @API-DASH-001

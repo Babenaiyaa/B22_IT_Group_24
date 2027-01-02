@@ -1,25 +1,27 @@
 # QA Training App test automation
 
-Playwright automation for the API and UI cases present in the supplied test-case workbook. The suite targets the Admin Dashboard and User Management only; it does not add unrelated application coverage.
+Cucumber scenarios, driven by Playwright, for the group's test-case workbook: 180 scenarios, 15 UI and 15 API for each of the 6 members.
 
 ## Run
 
-Prerequisites: Node.js 18+ and the application running at `http://localhost:8080` with the configured database.
+Prerequisites: Node.js 18+, Java (for the Allure report) and the application running at `http://localhost:8080` with the configured database.
 
 ```powershell
 npm install
 npx playwright install chromium
-npm test
+npm test                  # all 180 scenarios; clears old Allure results first
+npm run report:allure     # build and open the Allure report
 ```
 
-Useful commands:
+Other commands:
 
 ```powershell
-npm run test:api
-npm run test:ui
-npm run test:cucumber
+npm run test:api          # 90 API scenarios
+npm run test:ui           # 90 UI scenarios
+npm run test:admin        # User Management and Dashboard (225060T)
+npm run test:category     # Category Management and Registration (224089G)
+npm run test:everything   # 188 scenarios: also the 8 extra bug checks
 $env:HEADED='1'; npm test
-npm run report
 ```
 
 ## Configuration
@@ -37,14 +39,16 @@ Defaults match the supplied credentials and local app URL. Override values as ne
 | `USER_SEARCH_USERNAME` | `use` | Partial username fragment present in test data |
 | `USER_SEARCH_EMAIL` | `qatraining` | Partial email fragment present in test data |
 
-API login routes, request schemas, and response fields were taken from Swagger. Sale and threshold tests create uniquely named fixture plants and remove them afterward; sale cleanup uses the documented sale-delete endpoint, which restores stock. User status tests use `USER_USERNAME`, record the original status, and restore it in `finally` cleanup. Use a non-production database. The pagination (>10 Client accounts) and equal-registration-date tie-break cases are skipped when their workbook preconditions are absent; the app exposes no API for safely creating/removing users or assigning registration timestamps.
+## Scenario count
 
-## Workbook case mapping
+- Each member has 15 UI and 15 API scenarios.
+- 225060T has 35 workbook cases in 30 scenarios. These related cases share a scenario, and each ID is kept as a tag: API-USER-007/011, API-DASH-002/003, API-DASH-007/008, UI-USER-003/009 and UI-USER-005/007.
+- Eight extra bug checks that are not workbook cases are tagged `@beyond-workbook`. They run only with `npm run test:everything` or the plant catalog profiles.
 
-- `tests/api/user-management.spec.js`: API-USER-001/002/003/004/006/007/011/015/020 (precondition-gated where the workbook requires more data than exists).
-- `tests/api/admin-dashboard.spec.js`: each listed API-DASH-001/002/003/004/005/006/007/008/012 is asserted separately; threshold and sale cases use temporary fixtures.
-- `tests/ui/admin-workflows.spec.js`: each UI case is named by its workbook ID; UI-DASH-006 now submits a sale in the Admin Sales form and checks dashboard/list deltas.
-- `tests/cucumber/features/admin-workflows.feature`: readable Cucumber scenarios for the core admin dashboard and user-management journeys.
-- `tests/cucumber/support/world.js` and `tests/cucumber/support/admin-workflows.steps.js`: Cucumber hooks and Playwright-backed step definitions. These run alongside, rather than replace, the detailed Playwright specs.
+## Test data
 
-The workbook's API-USER-015 title/precondition describes invalidating an existing Client token, while its steps and expected result describe requesting page 999. The test asserts both sets of conditions so neither part of that inconsistent row is silently omitted. Assertions follow the workbook's expected results; known User Management and dashboard-count defects will therefore still fail until fixed in the app.
+Use a non-production database. Fixture plants, sales and categories are removed after each scenario, and the test Client's original status is restored. Registered Client accounts stay, because the app cannot delete users.
+
+- CAT-API-001 and CAT-UI-001 need an empty category result. They search for a name that does not exist instead of emptying the table.
+- API-USER-020 is skipped unless two Clients share a registration date, which the app cannot set up.
+- Assertions follow the workbook's expected results, so scenarios fail where the app has a defect.

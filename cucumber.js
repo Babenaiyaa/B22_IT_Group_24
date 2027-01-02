@@ -6,11 +6,34 @@ const sharedRequire = [
 
 const allureFormat = 'allure-cucumberjs/reporter';
 
+// The group report holds 180 cases: 15 UI and 15 API for each of the 6 members.
+// Extra bug checks that are not workbook cases are tagged @beyond-workbook; run them with the "everything" profile.
+const workbookOnly = 'not @beyond-workbook';
+
 module.exports = {
   default: {
     paths: ['tests/cucumber/features/**/*.feature'],
     require: sharedRequire,
+    tags: workbookOnly,
     format: ['progress', 'html:reports/cucumber-report.html', allureFormat],
+    formatOptions: { resultsDir: 'allure-results' }
+  },
+  everything: {
+    paths: ['tests/cucumber/features/**/*.feature'],
+    require: sharedRequire,
+    format: ['progress', 'html:reports/everything-report.html', allureFormat],
+    formatOptions: { resultsDir: 'allure-results' }
+  },
+  adminManagement: {
+    paths: ['tests/cucumber/features/admin-management/*.feature'],
+    require: sharedRequire,
+    format: ['progress', 'html:reports/admin-management-report.html', allureFormat],
+    formatOptions: { resultsDir: 'allure-results' }
+  },
+  categoryRegistration: {
+    paths: ['tests/cucumber/features/category-registration/*.feature'],
+    require: sharedRequire,
+    format: ['progress', 'html:reports/category-registration-report.html', allureFormat],
     formatOptions: { resultsDir: 'allure-results' }
   },
   sales: {
@@ -52,14 +75,14 @@ module.exports = {
   apiAll: {
     paths: ['tests/cucumber/features/**/*.feature'],
     require: sharedRequire,
-    tags: '@api or @client-purchases-api',
+    tags: `(@api or @client-purchases-api) and ${workbookOnly}`,
     format: ['progress', 'html:reports/all-api-report.html', allureFormat],
     formatOptions: { resultsDir: 'allure-results' }
   },
   uiAll: {
     paths: ['tests/cucumber/features/**/*.feature'],
     require: sharedRequire,
-    tags: '@ui or @client-purchases-ui',
+    tags: `(@ui or @client-purchases-ui) and ${workbookOnly}`,
     format: ['progress', 'html:reports/all-ui-report.html', allureFormat],
     formatOptions: { resultsDir: 'allure-results' }
   }
